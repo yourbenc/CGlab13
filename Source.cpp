@@ -2,8 +2,10 @@
 #include <vector>
 #include <cmath>
 #include <array>
+#include <algorithm>
+#include <filesystem>
 #include <GL/glew.h>
-#include <stb_image.h>
+#include <SFML/System/Clock.hpp>
 #include <SFML/Window.hpp>
 #include <windows.h>
 
@@ -212,12 +214,11 @@ void main()
 }
 )glsl";
 
-const int VERTEX_STRIDE = 5 * sizeof(float); // 3 pos + 2 texcoord
-
 int main()
 {
     SetConsoleOutputCP(CP_UTF8);
     sf::ContextSettings settings;
+    settings.depthBits = 24;
     settings.majorVersion = 3;
     settings.minorVersion = 3;
     settings.attributeFlags = sf::ContextSettings::Core;
@@ -240,55 +241,77 @@ int main()
 
     GLuint vertexShader = CompileShader(GL_VERTEX_SHADER, vertexShaderSource);
     GLuint fragmentShader = CompileShader(GL_FRAGMENT_SHADER, fragmentShaderSource);
-    GLuint shaderProgram = CreateShaderProgram(vertexShader, fragmentShader);
+    GLuint shaderProgram = vertexShader && fragmentShader
+        ? CreateShaderProgram(vertexShader, fragmentShader) : 0;
 
-    glDeleteShader(vertexShader);
-    glDeleteShader(fragmentShader);
+    if (vertexShader) glDeleteShader(vertexShader);
+    if (fragmentShader) glDeleteShader(fragmentShader);
     CheckGlError("shader program creation");
+    if (!shaderProgram)
+        return -1;
 
     glEnable(GL_DEPTH_TEST);
 
-    GLint u_modelLoc = glGetUniformLocation(shaderProgram, "u_model");
     GLint u_viewLoc = glGetUniformLocation(shaderProgram, "u_view");
     GLint u_projLoc = glGetUniformLocation(shaderProgram, "u_projection");
-    GLint u_texLoc = glGetUniformLocation(shaderProgram, "u_texture");
-    GLint u_useTexLoc = glGetUniformLocation(shaderProgram, "u_useTexture");
 
-    Model model;
-    if (!model.Load("assets/psx r32.obj", "assets/r32_pixel_art_texture.png"))
+    struct SceneModel
     {
-        std::cerr << "Не удалось загрузить модель. Выход." << std::endl;
-        return -1;
+        const char* objPath;
+        const char* texturePath;
+        float center[3];
+        float scale;
+        Model model;
+    };
+
+    // Центры взяты из границ OBJ. Коэффициент Motocompo приводит модели к одному размеру.
+    SceneModel models[] = {
+        { "assets/psx r32.obj", "assets/r32_pixel_art_texture.png", { 0.0f, 0.1942f, 0.4346f }, 1.0f, {} },
+        { "assets/motocompo.obj", "assets/motocompo.png", { 8.1422f, 30.1252f, 0.0f }, 0.091f, {} }
+    };
+
+    for (SceneModel& sceneModel : models)
+    {
+        if (!std::filesystem::exists(sceneModel.texturePath) ||
+            !sceneModel.model.Load(sceneModel.objPath, sceneModel.texturePath))
+        {
+            std::cerr << "Проверьте файлы " << sceneModel.objPath
+                << " и " << sceneModel.texturePath << std::endl;
+            glDeleteProgram(shaderProgram);
+            return -1;
+        }
     }
-    /*if (!model.Load("assets/motocompo.obj", "assets/motocompo.png"))
-    {
-        std::cerr << "Не удалось загрузить модель. Выход." << std::endl;
-        return -1;
-    }*/
 
-    Mat4 projection = Mat4Perspective(45.0f * 3.14159265f / 180.0f, 800.0f / 600.0f, 0.1f, 100.0f);
-
-    float eye[3] = { 0.0f, 1.0f, 3.0f };
-    float center[3] = { 0.0f, 0.0f, 0.0f };
-    float up[3] = { 0.0f, 1.0f, 0.0f };
-    Mat4 view = Mat4LookAt(eye, center, up);
+    constexpr float pi = 3.14159265f;
+    constexpr float moveSpeed = 2.5f;
+    constexpr float turnSpeed = 1.3f;
+    float eye[3] = { 0.0f, 5.8f, 9.5f };
+    const float up[3] = { 0.0f, 1.0f, 0.0f };
+    float yaw = 0.0f;
+    float pitch = -std::atan2(eye[1], eye[2]);
+    auto windowSize = window.getSize();
 
     struct Instance
     {
-        float pos[3];
+        const SceneModel& sceneModel;
+        float orbitRadius;
+        float orbitPhase;
+        float orbitSpeed;
         float scale;
-        float rotateY;
+        float spinSpeed;
     };
 
-    std::vector<Instance> instances = {
-        {{ 0.0f,  0.0f,  0.0f }, 0.1f,  0.0f},
-        {{ 1.5f,  0.0f, -1.0f }, 0.1f,  0.5f},
-        {{-1.5f,  0.2f, -1.5f }, 0.1f,  1.0f},
-        {{ 2.0f, -0.2f,  0.5f }, 0.1f,  1.5f},
-        {{-2.2f, -0.1f,  1.2f }, 0.1f, -0.8f},
-        {{ 0.5f, -0.3f, -2.2f }, 0.1f,  2.0f}
+    const Instance instances[] = {
+        { models[0], 0.00f, 0.0f, 0.00f, 0.26f, 0.55f },
+        { models[0], 1.45f, 0.3f, 0.85f, 0.08f, 1.70f },
+        { models[0], 2.25f, 2.5f, 0.65f, 0.11f, 1.15f },
+        { models[0], 3.10f, 4.7f, 0.50f, 0.09f, 1.50f },
+        { models[0], 4.10f, 3.3f, 0.40f, 0.14f, 0.95f },
+        { models[1], 5.20f, 5.8f, 0.32f, 0.12f, 1.30f }
     };
 
+    sf::Clock frameClock;
+    float time = 0.0f;
     bool running = true;
     while (running)
     {
@@ -296,6 +319,8 @@ int main()
         {
             if (event->is<sf::Event::Closed>())
                 running = false;
+            if (const auto* resized = event->getIf<sf::Event::Resized>())
+                windowSize = resized->size;
             if (event->is<sf::Event::KeyPressed>())
             {
                 auto key = event->getIf<sf::Event::KeyPressed>();
@@ -303,6 +328,47 @@ int main()
                     running = false;
             }
         }
+        if (!running)
+            break;
+
+        const float deltaTime = std::clamp(frameClock.restart().asSeconds(), 0.0f, 0.1f);
+        time += deltaTime;
+        if (windowSize.x == 0 || windowSize.y == 0)
+            continue;
+
+        using Key = sf::Keyboard::Scancode;
+        const bool focused = window.hasFocus();
+        if (focused)
+        {
+            if (sf::Keyboard::isKeyPressed(Key::Left))  yaw -= turnSpeed * deltaTime;
+            if (sf::Keyboard::isKeyPressed(Key::Right)) yaw += turnSpeed * deltaTime;
+            if (sf::Keyboard::isKeyPressed(Key::Up))    pitch += turnSpeed * deltaTime;
+            if (sf::Keyboard::isKeyPressed(Key::Down))  pitch -= turnSpeed * deltaTime;
+            pitch = std::clamp(pitch, -1.55f, 1.55f);
+        }
+
+        const float forward[3] = {
+            std::cos(pitch) * std::sin(yaw),
+            std::sin(pitch),
+            -std::cos(pitch) * std::cos(yaw)
+        };
+        if (focused)
+        {
+            float distance = 0.0f;
+            if (sf::Keyboard::isKeyPressed(Key::W)) distance += moveSpeed * deltaTime;
+            if (sf::Keyboard::isKeyPressed(Key::S)) distance -= moveSpeed * deltaTime;
+            for (int axis = 0; axis < 3; ++axis)
+                eye[axis] += forward[axis] * distance;
+
+            if (sf::Keyboard::isKeyPressed(Key::E)) eye[1] += moveSpeed * deltaTime;
+            if (sf::Keyboard::isKeyPressed(Key::Q)) eye[1] -= moveSpeed * deltaTime;
+        }
+
+        const float center[3] = { eye[0] + forward[0], eye[1] + forward[1], eye[2] + forward[2] };
+        Mat4 view = Mat4LookAt(eye, center, up);
+        const float aspect = static_cast<float>(windowSize.x) / static_cast<float>(windowSize.y);
+        Mat4 projection = Mat4Perspective(45.0f * pi / 180.0f, aspect, 0.1f, 100.0f);
+        glViewport(0, 0, windowSize.x, windowSize.y);
 
         glClearColor(0.05f, 0.05f, 0.1f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -313,14 +379,22 @@ int main()
         if (u_viewLoc != -1)   glUniformMatrix4fv(u_viewLoc, 1, GL_FALSE, view.data());
         if (u_projLoc != -1)   glUniformMatrix4fv(u_projLoc, 1, GL_FALSE, projection.data());
 
-        for (size_t i = 0; i < instances.size(); ++i)
+        for (const Instance& instance : instances)
         {
-            Mat4 modelMat = Mat4Identity();
-            modelMat = Mat4Multiply(modelMat, Mat4Translate(instances[i].pos[0], instances[i].pos[1], instances[i].pos[2]));
-            modelMat = Mat4Multiply(modelMat, Mat4RotateY(instances[i].rotateY));
-            modelMat = Mat4Multiply(modelMat, Mat4Scale(instances[i].scale, instances[i].scale, instances[i].scale));
+            const SceneModel& sceneModel = instance.sceneModel;
+            const float angle = instance.orbitPhase + instance.orbitSpeed * time;
+            const float x = instance.orbitRadius * std::cos(angle);
+            const float z = instance.orbitRadius * std::sin(angle);
+            const float scale = instance.scale * sceneModel.scale;
 
-            model.Draw(shaderProgram, modelMat.data());
+            // Сначала переносим центр модели в начало координат, затем масштабируем и вращаем.
+            Mat4 modelMat = Mat4Translate(x, 0.0f, z);
+            modelMat = Mat4Multiply(modelMat, Mat4RotateY(instance.spinSpeed * time));
+            modelMat = Mat4Multiply(modelMat, Mat4Scale(scale, scale, scale));
+            modelMat = Mat4Multiply(modelMat,
+                Mat4Translate(-sceneModel.center[0], -sceneModel.center[1], -sceneModel.center[2]));
+
+            sceneModel.model.Draw(shaderProgram, modelMat.data());
         }
 
         glBindVertexArray(0);

@@ -1,0 +1,13 @@
+{
+  "name": "cglab13",
+  "version-string": "1.0",
+  "builtin-baseline": "120deac3062162151622ca4860575a33844ba10b",
+  "dependencies": [
+    "glew",
+    {
+      "name": "sfml",
+      "default-features": false,
+      "features": ["window"]
+    }
+  ]
+}

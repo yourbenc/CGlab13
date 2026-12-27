@@ -75,6 +75,8 @@ StyleCopReport.xml
 *.ilk
 *.meta
 *.obj
+!/assets/*.obj
+/vcpkg_installed/
 *.iobj
 *.pch
 *.pdb
