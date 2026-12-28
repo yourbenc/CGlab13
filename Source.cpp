@@ -264,10 +264,11 @@ int main()
         Model model;
     };
 
-    // Центры взяты из границ OBJ. Коэффициент Motocompo приводит модели к одному размеру.
     SceneModel models[] = {
-        { "assets/psx r32.obj", "assets/r32_pixel_art_texture.png", { 0.0f, 0.1942f, 0.4346f }, 1.0f, {} },
-        { "assets/motocompo.obj", "assets/motocompo.png", { 8.1422f, 30.1252f, 0.0f }, 0.091f, {} }
+        { "assets/keytruck.obj", "assets/keytruck.png", { 0.0f, 0.0f, 0.0f }, 1.0f, {} },
+        { "assets/moon.obj", "assets/moon.png", { 0.0f, 0.0f, 0.0f }, 1.725f, {} },
+        { "assets/motocompo.obj", "assets/motocompo.png", { 0.0f, 0.0f, 0.0f }, 0.1f, {} },
+        { "assets/psx r32.obj", "assets/r32_pixel_art_texture.png", { 0.0f, 0.1942f, 0.4346f }, 1.0f, {} }
     };
 
     for (SceneModel& sceneModel : models)
@@ -285,7 +286,7 @@ int main()
     constexpr float pi = 3.14159265f;
     constexpr float moveSpeed = 2.5f;
     constexpr float turnSpeed = 1.3f;
-    float eye[3] = { 0.0f, 5.8f, 9.5f };
+    float eye[3] = { 0.0f, 5.0f, 9.0f };
     const float up[3] = { 0.0f, 1.0f, 0.0f };
     float yaw = 0.0f;
     float pitch = -std::atan2(eye[1], eye[2]);
@@ -302,12 +303,15 @@ int main()
     };
 
     const Instance instances[] = {
-        { models[0], 0.00f, 0.0f, 0.00f, 0.26f, 0.55f },
-        { models[0], 1.45f, 0.3f, 0.85f, 0.08f, 1.70f },
-        { models[0], 2.25f, 2.5f, 0.65f, 0.11f, 1.15f },
-        { models[0], 3.10f, 4.7f, 0.50f, 0.09f, 1.50f },
-        { models[0], 4.10f, 3.3f, 0.40f, 0.14f, 0.95f },
-        { models[1], 5.20f, 5.8f, 0.32f, 0.12f, 1.30f }
+        { models[1], 0.00f, 0.0f, 0.00f, 0.26f, 0.50f },
+
+        { models[0], 2.5f, 0.0f, 1.20f, 0.15f, 1.00f },
+
+        { models[2], 4.0f, 1.5f, 0.90f, 0.12f, 1.50f },
+
+        { models[3], 5.5f, 3.0f, 0.70f, 0.10f, 1.20f },
+        { models[3], 7.0f, 4.5f, 0.55f, 0.08f, 1.60f },
+        { models[3], 8.5f, 6.0f, 0.45f, 0.06f, 2.00f }
     };
 
     sf::Clock frameClock;
