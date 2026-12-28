@@ -16,8 +16,8 @@ struct ObjTexCoord
 
 struct FaceVertexRef
 {
-    int posIndex;   // индекс позиции (0-based)
-    int texIndex;   // индекс текстурной координаты (0-based)
+    int posIndex;
+    int texIndex;  
 };
 
 static std::vector<std::string> SplitLine(const std::string& line)
@@ -58,7 +58,7 @@ LoadedModel LoadOBJ(const std::string& filepath)
     std::ifstream file(filepath);
     if (!file.is_open())
     {
-        std::cerr << "[OBJ Loader] Не удалось открыть файл: " << filepath << std::endl;
+        std::cerr << "Не удалось открыть файл: " << filepath << std::endl;
         return result;
     }
 
@@ -114,7 +114,7 @@ LoadedModel LoadOBJ(const std::string& filepath)
                     if (!vtStr.empty())
                     {
                         int vtIdx = std::stoi(vtStr);
-                        if (vtIdx < 0) vtIdx = static_cast<int>(texCoords.size()) + vtIdx + 1;
+                        if (vtIdx < 0) vtIdx = static_cast<int>(texCoords.size()) + vtIdx + 1; // это уточнить
                         face[i - 1].texIndex = vtIdx - 1;
                     }
                 }
@@ -124,6 +124,26 @@ LoadedModel LoadOBJ(const std::string& filepath)
         }
     }
     file.close();
+
+    auto AddVertex = [&](const FaceVertexRef& ref)
+        {
+            if (ref.posIndex < 0 || ref.posIndex >= static_cast<int>(positions.size()))
+                return;
+            const ObjVertex& p = positions[ref.posIndex];
+
+            float u = 0.0f, v = 0.0f;
+            if (ref.texIndex >= 0 && ref.texIndex < static_cast<int>(texCoords.size()))
+            {
+                u = texCoords[ref.texIndex].u;
+                v = texCoords[ref.texIndex].v;
+            }
+
+            result.vertices.push_back(p.x);
+            result.vertices.push_back(p.y);
+            result.vertices.push_back(p.z);
+            result.vertices.push_back(u);
+            result.vertices.push_back(v);
+        };
 
     for (const auto& face : faces)
     {
@@ -135,26 +155,6 @@ LoadedModel LoadOBJ(const std::string& filepath)
             const FaceVertexRef& v1 = face[i];
             const FaceVertexRef& v2 = face[i + 1];
 
-            auto AddVertex = [&](const FaceVertexRef& ref)
-            {
-                if (ref.posIndex < 0 || ref.posIndex >= static_cast<int>(positions.size()))
-                    return;
-                const ObjVertex& p = positions[ref.posIndex];
-
-                float u = 0.0f, v = 0.0f;
-                if (ref.texIndex >= 0 && ref.texIndex < static_cast<int>(texCoords.size()))
-                {
-                    u = texCoords[ref.texIndex].u;
-                    v = texCoords[ref.texIndex].v;
-                }
-
-                result.vertices.push_back(p.x);
-                result.vertices.push_back(p.y);
-                result.vertices.push_back(p.z);
-                result.vertices.push_back(u);
-                result.vertices.push_back(v);
-            };
-
             AddVertex(v0);
             AddVertex(v1);
             AddVertex(v2);
@@ -163,7 +163,7 @@ LoadedModel LoadOBJ(const std::string& filepath)
 
     result.vertexCount = static_cast<unsigned int>(result.vertices.size() / 5);
 
-    std::cout << "[OBJ Loader] Загружено: " << filepath << std::endl
+    std::cout << "Загружено: " << filepath << std::endl
               << "  Вершин: " << result.vertexCount << std::endl
               << "  Треугольников: " << result.vertexCount / 3 << std::endl;
 

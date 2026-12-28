@@ -8,13 +8,13 @@
 static GLuint LoadTexture(const std::string& filepath)
 {
 
-    stbi_set_flip_vertically_on_load(true);
+    stbi_set_flip_vertically_on_load(true); // в OpenGL Y направлен вверх
 
     int width, height, channels;
     unsigned char* data = stbi_load(filepath.c_str(), &width, &height, &channels, 4);
     if (!data)
     {
-        std::cerr << "[Texture] Не удалось загрузить текстуру: " << filepath << std::endl;
+        std::cerr << "Не удалось загрузить текстуру: " << filepath << std::endl;
         return 0;
     }
 
@@ -22,7 +22,7 @@ static GLuint LoadTexture(const std::string& filepath)
     glGenTextures(1, &textureID);
     glBindTexture(GL_TEXTURE_2D, textureID);
 
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT); // вот это уточнить
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -33,7 +33,7 @@ static GLuint LoadTexture(const std::string& filepath)
     stbi_image_free(data);
     glBindTexture(GL_TEXTURE_2D, 0);
 
-    std::cout << "[Texture] Загружена: " << filepath << " (" << width << "x" << height << ")" << std::endl;
+    std::cout << "Загружена: " << filepath << " (" << width << "x" << height << ")" << std::endl;
     return textureID;
 }
 
@@ -51,14 +51,14 @@ bool Model::Load(const std::string& objPath, const std::string& texturePath)
     LoadedModel loaded = LoadOBJ(objPath);
     if (loaded.vertexCount == 0)
     {
-        std::cerr << "[Model] Не удалось загрузить геометрию из: " << objPath << std::endl;
+        std::cerr << "Не удалось загрузить геометрию из: " << objPath << std::endl;
         return false;
     }
 
     m_texture = LoadTexture(texturePath);
     if (m_texture == 0)
     {
-        std::cerr << "[Model] Не удалось загрузить текстуру: " << texturePath << std::endl;
+        std::cerr << "Не удалось загрузить текстуру: " << texturePath << std::endl;
     }
 
     glGenVertexArrays(1, &m_vao);
@@ -82,7 +82,7 @@ bool Model::Load(const std::string& objPath, const std::string& texturePath)
     m_vertexCount = loaded.vertexCount;
     m_loaded = true;
 
-    std::cout << "[Model] Готова к отрисовке: " << m_vertexCount << " вершин" << std::endl;
+    std::cout << "Готова к отрисовке: " << m_vertexCount << " вершин" << std::endl;
     return true;
 }
 
